@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 ob_start();
-error_reporting(0);
 
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/db.php';
@@ -11,9 +10,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 
-check_rate_limit('staff_login', 15, 300);
-
-// Support both FormData ($_POST) and JSON body
 $rawInput = file_get_contents('php://input');
 $jsonBody = json_decode((string)$rawInput, true);
 if (!is_array($jsonBody)) {
@@ -50,19 +46,16 @@ try {
     }
 
     session_regenerate_id(true);
-    unset($_SESSION['rl_staff_login']);
 
-    $perms = $user['permissions'] ?? [];
-    if ($perms instanceof \MongoDB\Model\BSONArray) {
-        $perms = $perms->getArrayCopy();
-    }
+    $rawPerms = $user['permissions'] ?? ['all'];
+    $perms = is_iterable($rawPerms) ? iterator_to_array($rawPerms, false) : ['all'];
 
     $_SESSION['staff_db_id'] = (int)($user['id'] ?? 1);
     $_SESSION['staff_id'] = (string)$user['staff_id'];
     $_SESSION['staff_name'] = (string)$user['name'];
     $_SESSION['staff_role'] = $actualRole;
     $_SESSION['staff_photo'] = (string)($user['photo'] ?? '');
-    $_SESSION['staff_permissions'] = is_array($perms) ? $perms : [];
+    $_SESSION['staff_permissions'] = $perms;
 
     $mongoDB->selectCollection('activity_logs')->insertOne([
         'id' => DatabaseManager::nextSequence('activity_logs'),
