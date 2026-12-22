@@ -11,11 +11,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 
-check_rate_limit('staff_login', 10, 300);
+check_rate_limit('staff_login', 15, 300);
 
-$staffId = strtoupper(trim((string)($_POST['staff_id'] ?? '')));
-$password = (string)($_POST['password'] ?? '');
-$selectedRole = strtolower(trim((string)($_POST['role'] ?? 'admin')));
+// Support both FormData ($_POST) and JSON body
+$rawInput = file_get_contents('php://input');
+$jsonBody = json_decode((string)$rawInput, true);
+if (!is_array($jsonBody)) {
+    $jsonBody = [];
+}
+
+$staffId = strtoupper(trim((string)($_POST['staff_id'] ?? $jsonBody['staff_id'] ?? '')));
+$password = (string)($_POST['password'] ?? $jsonBody['password'] ?? '');
+$selectedRole = strtolower(trim((string)($_POST['role'] ?? $jsonBody['role'] ?? '')));
 
 if ($staffId === '' || $password === '') {
     ob_end_clean();
