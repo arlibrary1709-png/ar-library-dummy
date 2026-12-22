@@ -7,7 +7,6 @@ require_once __DIR__ . '/vendor/autoload.php';
 
 use MongoDB\Client;
 use MongoDB\Database;
-use MongoDB\BSON\UTCDateTime;
 
 function ar_env(string $key, string $default = ''): string {
     $val = $_SERVER[$key] ?? $_ENV[$key] ?? getenv($key);
@@ -27,7 +26,8 @@ final class DatabaseManager {
         }
 
         $uri = ar_env('MONGODB_URI');
-        $dbName = ar_env('MONGODB_DATABASE', 'ar_library_v2');
+        $rawDbName = ar_env('MONGODB_DATABASE', 'ar_library_v2');
+        $dbName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $rawDbName) ?: 'ar_library_v2';
 
         if ($uri === '') {
             self::abort('MONGODB_URI is missing in Render Environment Variables.');
@@ -44,7 +44,7 @@ final class DatabaseManager {
             return self::$db;
         } catch (Throwable $e) {
             error_log('MongoDB Connection Error: ' . $e->getMessage());
-            self::abort('Database connection failed. Check MongoDB Atlas IP Whitelist (0.0.0.0/0) and credentials.');
+            self::abort('Database error: ' . $e->getMessage());
         }
     }
 
