@@ -9,7 +9,8 @@ RUN apt-get update && apt-get install -y \
     && pecl channel-update pecl.php.net \
     && pecl install mongodb \
     && docker-php-ext-enable mongodb \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers env \
+    && echo "PassEnv MONGODB_URI MONGODB_DATABASE" >> /etc/apache2/apache2.conf \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
