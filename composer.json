@@ -1,0 +1,13 @@
+{
+    "name": "ar-library/management-system",
+    "description": "High-Performance AR Library Management System",
+    "require": {
+        "php": "^8.2",
+        "ext-mongodb": "*",
+        "mongodb/mongodb": "^1.19"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}
