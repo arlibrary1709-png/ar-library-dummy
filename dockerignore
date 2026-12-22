@@ -1,0 +1,6 @@
+.git
+.gitignore
+README*.md
+AR_Library_Private
+*.zip
+*.sql
