@@ -1,11 +1,26 @@
 <?php
 declare(strict_types=1);
+ini_set('display_errors', '0');
 ob_start();
 
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/db.php';
 
+function clean_json_out(array $payload, int $code = 200): never {
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
     header('Location: index.php');
     exit;
 }
@@ -21,8 +36,7 @@ $password = (string)($_POST['password'] ?? $jsonBody['password'] ?? '');
 $selectedRole = strtolower(trim((string)($_POST['role'] ?? $jsonBody['role'] ?? '')));
 
 if ($staffId === '' || $password === '') {
-    ob_end_clean();
-    json_error('Staff ID and password are required.');
+    clean_json_out(['success' => false, 'message' => 'Staff ID and password are required.'], 400);
 }
 
 try {
@@ -30,22 +44,21 @@ try {
     $user = $staffCol->findOne(['staff_id' => $staffId]);
 
     if (!$user || !password_verify($password, (string)($user['password'] ?? ''))) {
-        ob_end_clean();
-        json_error('Invalid Staff ID or Password.', 401);
+        clean_json_out(['success' => false, 'message' => 'Invalid Staff ID or Password.'], 401);
     }
 
     if (strtolower((string)($user['status'] ?? '')) !== 'active') {
-        ob_end_clean();
-        json_error('This account is inactive. Contact Administrator.', 403);
+        clean_json_out(['success' => false, 'message' => 'This account is inactive. Contact Administrator.'], 403);
     }
 
     $actualRole = strtolower((string)($user['role'] ?? 'staff'));
     if ($selectedRole !== '' && $actualRole !== $selectedRole) {
-        ob_end_clean();
-        json_error('Selected login role does not match this account.', 403);
+        clean_json_out(['success' => false, 'message' => 'Selected login role does not match this account.'], 403);
     }
 
-    session_regenerate_id(true);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        @session_regenerate_id(true);
+    }
 
     $rawPerms = $user['permissions'] ?? ['all'];
     $perms = is_iterable($rawPerms) ? iterator_to_array($rawPerms, false) : ['all'];
@@ -57,21 +70,31 @@ try {
     $_SESSION['staff_photo'] = (string)($user['photo'] ?? '');
     $_SESSION['staff_permissions'] = $perms;
 
-    $mongoDB->selectCollection('activity_logs')->insertOne([
-        'id' => DatabaseManager::nextSequence('activity_logs'),
-        'staff_id' => $staffId,
-        'action' => 'Login',
-        'details' => $user['name'] . ' logged in as ' . strtoupper($actualRole),
-        'created_at' => date('Y-m-d H:i:s'),
-    ]);
+    try {
+        $mongoDB->selectCollection('activity_logs')->insertOne([
+            'id' => DatabaseManager::nextSequence('activity_logs'),
+            'staff_id' => $staffId,
+            'action' => 'Login',
+            'details' => ($user['name'] ?? 'Admin') . ' logged in as ' . strtoupper($actualRole),
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+    } catch (Throwable $ignored) {
+    }
 
-    ob_end_clean();
-    json_response([
+    clean_json_out([
         'success' => true,
         'role' => $actualRole,
         'name' => (string)$user['name'],
-    ]);
+        'staff_id' => (string)$user['staff_id'],
+        'redirect' => 'index.php',
+        'user' => [
+            'id' => (int)($user['id'] ?? 1),
+            'staff_id' => (string)$user['staff_id'],
+            'name' => (string)$user['name'],
+            'role' => $actualRole,
+            'permissions' => $perms,
+        ],
+    ], 200);
 } catch (Throwable $e) {
-    ob_end_clean();
-    json_error('Login error: ' . $e->getMessage(), 500);
+    clean_json_out(['success' => false, 'message' => 'Database error: ' . $e->getMessage()], 500);
 }
