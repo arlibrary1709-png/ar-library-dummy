@@ -60,7 +60,13 @@ try {
     }
 
     $rawPerms = $user['permissions'] ?? ['all'];
-    $perms = is_iterable($rawPerms) ? iterator_to_array($rawPerms, false) : ['all'];
+    if (is_array($rawPerms)) {
+        $perms = array_values($rawPerms);
+    } elseif ($rawPerms instanceof Traversable) {
+        $perms = iterator_to_array($rawPerms, false);
+    } else {
+        $perms = ['all'];
+    }
 
     $_SESSION['staff_db_id'] = (int)($user['id'] ?? 1);
     $_SESSION['staff_id'] = (string)$user['staff_id'];
